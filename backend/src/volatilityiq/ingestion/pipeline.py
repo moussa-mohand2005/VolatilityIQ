@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import duckdb
 import pandas as pd
+from filelock import FileLock
 
 from volatilityiq.analytics.financial import log_returns, rolling_volatility
 from volatilityiq.providers.yahoo import normalize_bars
@@ -44,7 +45,7 @@ def _gold_for_symbol(bars: pd.DataFrame, sessions: pd.DatetimeIndex) -> pd.DataF
     return result
 
 
-def refresh_snapshot(
+def _refresh_locked(
     data_root: Path, provider: object, start: str, now_utc: datetime
 ) -> SnapshotResult:
     """Publish only after both instruments and every artifact validate."""
@@ -102,3 +103,13 @@ def refresh_snapshot(
         if staging.exists():
             shutil.rmtree(staging)
     return SnapshotResult(snapshot_id, as_of, len(silver), missing_sessions)
+
+
+def refresh_snapshot(
+    data_root: Path, provider: object, start: str, now_utc: datetime
+) -> SnapshotResult:
+    """Allow one refresh writer at a time, across processes."""
+    data_root = Path(data_root)
+    data_root.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(data_root / ".refresh.lock"), timeout=0):
+        return _refresh_locked(data_root, provider, start, now_utc)

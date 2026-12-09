@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 import pytest
+from filelock import FileLock, Timeout
 
 from volatilityiq.ingestion.pipeline import refresh_snapshot
 from volatilityiq.storage.snapshots import current_snapshot
@@ -58,3 +59,13 @@ def test_failed_refresh_keeps_previous_good_snapshot(tmp_path):
 
     assert current_snapshot(tmp_path).name == first.snapshot_id
     assert len(list((tmp_path / "snapshots").iterdir())) == 1
+
+
+def test_second_writer_is_rejected_while_refresh_lock_is_held(tmp_path):
+    tmp_path.mkdir(exist_ok=True)
+    lock = FileLock(str(tmp_path / ".refresh.lock"))
+    with lock.acquire(timeout=0), pytest.raises(Timeout):
+        refresh_snapshot(
+            tmp_path, StubProvider(), start="2026-01-05",
+            now_utc=datetime(2026, 1, 9, 18, tzinfo=UTC),
+        )
