@@ -25,6 +25,10 @@ class YahooProvider:
 
     def fetch(self, symbol: str, start: date, end: date) -> pd.DataFrame:
         """Fetch [start, end) as unadjusted OHLC and explicit adjusted close."""
+        return normalize_bars(self.fetch_raw(symbol, start, end), symbol)
+
+    def fetch_raw(self, symbol: str, start: date, end: date) -> pd.DataFrame:
+        """Keep the source frame and field names for immutable bronze storage."""
         if symbol not in _SUPPORTED:
             raise ValueError(f"unsupported symbol: {symbol}")
         if start >= end:
@@ -36,7 +40,7 @@ class YahooProvider:
         )
         if frame.empty:
             raise ValueError(f"no market observations for {symbol} in requested period")
-        return normalize_bars(frame, symbol)
+        return frame
 
 
 def normalize_bars(frame: pd.DataFrame, symbol: str) -> pd.DataFrame:

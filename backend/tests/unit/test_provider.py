@@ -69,3 +69,22 @@ def test_provider_rejects_symbol_outside_verified_catalog():
 
     with pytest.raises(ValueError, match="unsupported symbol"):
         provider.fetch("AAPL", date(2026, 1, 5), date(2026, 1, 6))
+
+
+def test_provider_can_preserve_source_frame_before_normalization():
+    source = pd.DataFrame(
+        {"Open": [10], "High": [11], "Low": [9], "Close": [10],
+         "Adj Close": [9.5], "Volume": [100]},
+        index=pd.DatetimeIndex(["2026-01-05"]),
+    )
+
+    class Ticker:
+        def history(self, **kwargs):
+            return source
+
+    raw = YahooProvider(ticker_factory=lambda symbol: Ticker()).fetch_raw(
+        "ENR.DE", date(2026, 1, 5), date(2026, 1, 6)
+    )
+
+    assert raw is source
+    assert "Adj Close" in raw.columns
