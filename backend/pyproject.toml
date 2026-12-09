@@ -10,6 +10,8 @@ dependencies = [
   "numpy>=2.0,<3",
   "pandas>=2.2,<3",
   "yfinance==1.8.0",
+  "exchange_calendars==4.13.2",
+  "pandera==0.26.1",
 ]
 
 [project.optional-dependencies]
