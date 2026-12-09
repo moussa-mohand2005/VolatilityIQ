@@ -1,6 +1,6 @@
 # Work status — 9 December 2026
 
-Goal remains active but work is paused at the user's request. Resume from the current `assessment-dev` branch; do not restart or discard the uncommitted API work.
+Goal is active. Work resumed from the paused `assessment-dev` branch.
 
 ## Completed and committed
 
@@ -13,13 +13,14 @@ The last clean backend verification before API work was `22 passed` with `python
 
 The live provider check on 9 December returned 1,302 complete daily bars per asset from 2021-11-01 through 2026-12-08. A real pipeline refresh published 2,604 total rows locally with no missing Xetra sessions. The snapshot is under gitignored `data/`; source checks are in `docs/data-source-check.md`. Market data must not be committed or publicly redistributed without resolving rights.
 
-## In progress, uncommitted
+## API status after resuming
 
-- `backend/src/volatilityiq/api/`: initial FastAPI read-only endpoints and response schemas.
-- `backend/tests/integration/test_api.py`: five API integration tests.
-- `backend/pyproject.toml`: API dependency additions.
+- Read-only FastAPI endpoints and response schemas were completed and tested.
+- The URL query value `window=20` originally failed because an integer `Literal` rejected its string form; the endpoint now parses an integer and checks the allowed values.
+- DuckDB dates were converted to Pandas timestamps for chart filtering.
+- Current verification: **27 backend tests passed** and Ruff passed. Both supported symbols returned HTTP 200 from the real local snapshot; `ENR.DE` had 760 valid reference observations and `S92.DE` also had 760 as of 2026-12-08.
 
-The most recent API test run was **2 passed, 3 failed**. `test_analytics_answers_both_questions_with_explicit_units` returned HTTP 422 unexpectedly; `test_chart_zoom_does_not_change_historical_reference` then lacked a `summary` because the request failed; `test_data_status_refers_to_same_snapshot` exposed a comparison between DuckDB/Pandas `datetime64[us]` and Python `date` in `api/app.py`. Inspect the actual 422 response body, normalize SQL date columns before filtering, then rerun the API and full suites. Do not claim the API complete yet.
+The earlier API test failures are resolved. The API still needs broader error and stale-data checks before the whole P0 gate is closed.
 
 ## Remaining work
 
