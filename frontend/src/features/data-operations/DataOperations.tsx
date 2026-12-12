@@ -1,10 +1,10 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { PipelineRuns } from './PipelineRuns'
 import { QualityHistory } from './QualityObservations'
 import { PipelineAdmin } from './PipelineAdmin'
 import { PipelinePerformance } from './PipelinePerformance'
-import { catalogDescriptions } from './translation'
+import { catalogDescriptions } from '../../i18n/translation'
 
 type Operations = {
   snapshot_id: string

@@ -1,4 +1,4 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { QualityChecks, type QualityObservation } from './QualityObservations'

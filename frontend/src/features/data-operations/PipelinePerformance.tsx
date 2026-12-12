@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { AssetCurves } from './Charts'
+import { AssetCurves } from '../../components/Charts'
 import { stageLabels } from './PipelineRuns'
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 
 type Performance = {
   completed: number

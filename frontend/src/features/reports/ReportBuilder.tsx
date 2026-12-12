@@ -1,7 +1,7 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { RegimeBoundaries, VolatilityWindow } from './types'
+import type { RegimeBoundaries, VolatilityWindow } from '../../domain/types'
 
 const kinds = {
   volatility: 'Analyse de volatilité',

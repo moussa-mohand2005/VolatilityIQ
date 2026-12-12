@@ -1,4 +1,4 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../i18n/presentation'
 import Plotly from 'plotly.js/lib/core'
 import histogram from 'plotly.js/lib/histogram'
 import french from 'plotly.js/lib/locales/fr'
@@ -6,7 +6,7 @@ import scatter from 'plotly.js/lib/scatter'
 import type { Config, Data, Layout } from 'plotly.js'
 import createPlotlyComponent from 'react-plotly.js/factory'
 import type { PlotParams } from 'react-plotly.js'
-import type { Point, RegimePoint, RiskDetails } from './types'
+import type { Point, RegimePoint, RiskDetails } from '../domain/types'
 
 Plotly.register([scatter, histogram, french])
 const PlotlyChart = createPlotlyComponent(Plotly)

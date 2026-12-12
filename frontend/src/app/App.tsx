@@ -1,4 +1,3 @@
-import { usePresentation } from './presentation'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
@@ -10,26 +9,24 @@ import {
   Settings,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { fetchAnalytics, fetchInstruments, fetchStatus } from './api'
-import { DistributionChart, PriceChart, VolatilityChart } from './Charts'
-
-import {
-  BenchmarksTable,
-  MethodologyPage,
-  RiskAnalysisPanel,
-  RegimeMonitor,
-  regimeText,
-} from './AnalysisPages'
+import { fetchAnalytics, fetchInstruments, fetchStatus } from '../api/client'
+import { DistributionChart, PriceChart, VolatilityChart } from '../components/Charts'
+import { drawdowns, historicalZScore } from '../domain/risk'
+import { WINDOWS, type VolatilityWindow } from '../domain/types'
+import { BenchmarksTable } from '../features/dashboard/BenchmarksTable'
+import { DataOperationsPage } from '../features/data-operations/DataOperations'
+import { MethodologyPage } from '../features/methodology/MethodologyPage'
+import { MultiAssetComparison } from '../features/multi-asset/ComparisonsPage'
+import { MultiAssetPortfolio } from '../features/multi-asset/PortfolioPage'
+import { availableAssets } from '../features/multi-asset/marketAnalysis'
+import { RegimeHistory } from '../features/regimes/RegimeHistory'
+import { RegimeMonitor } from '../features/regimes/RegimeMonitor'
+import { regimeText } from '../features/regimes/regimeText'
+import { ReportBuilder } from '../features/reports/ReportBuilder'
+import { RiskAnalysisPanel } from '../features/risk/RiskAnalysisPanel'
+import { SettingsPage, usePreferences } from '../features/settings/Settings'
+import { createPresentation, PresentationContext, usePresentation } from '../i18n/presentation'
 import { pages, useWorkspacePage } from './workspace'
-import { drawdowns, historicalZScore } from './risk'
-import { DataOperationsPage } from './DataOperations'
-import { RegimeHistory } from './RegimeHistory'
-import { ReportBuilder } from './ReportBuilder'
-import { MultiAssetComparison, MultiAssetPortfolio, availableAssets } from './MultiAssetPages'
-import { SettingsPage, usePreferences } from './Settings'
-import { createPresentation, PresentationContext } from './presentation'
-
-import { WINDOWS, type VolatilityWindow } from './types'
 
 function monthsBefore(value: string, months: number): string {
   const date = new Date(value + 'T12:00:00Z')

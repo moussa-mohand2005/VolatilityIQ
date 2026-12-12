@@ -6,7 +6,7 @@ import type {
   RegimeHistoryMode,
   RegimeMonitorResponse,
   VolatilityWindow,
-} from './types'
+} from '../domain/types'
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url)

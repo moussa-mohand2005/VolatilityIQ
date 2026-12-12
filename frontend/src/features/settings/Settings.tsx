@@ -1,15 +1,15 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 import { useEffect, useState } from 'react'
-import { version } from '../package.json'
-import { DataPolicyPanel } from './DataPolicy'
-import type { DateFormat, Language, NumberLocale } from './format'
+import { version } from '../../../package.json'
+import { DataPolicyPanel } from '../data-operations/DataPolicy'
+import type { DateFormat, Language, NumberLocale } from '../../i18n/format'
 import {
   DEFAULT_ALERT_LIMITS,
   DEFAULT_REGIME_BOUNDARIES,
   WINDOWS,
   type RegimeBoundaries,
   type VolatilityWindow,
-} from './types'
+} from '../../domain/types'
 
 const periods = [
   [1, '1 mois'],

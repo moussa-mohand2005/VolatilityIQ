@@ -1,10 +1,10 @@
-import { usePresentation } from './presentation'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { regimeText } from './AnalysisPages'
-import { fetchRegimes } from './api'
-import { RegimeTimeline } from './Charts'
-import type { RegimeBoundaries, RegimeHistoryMode, VolatilityWindow } from './types'
+import { fetchRegimes } from '../../api/client'
+import { RegimeTimeline } from '../../components/Charts'
+import type { RegimeBoundaries, RegimeHistoryMode, VolatilityWindow } from '../../domain/types'
+import { usePresentation } from '../../i18n/presentation'
+import { regimeText } from './regimeText'
 
 const alertNames = {
   regime_change: 'Changement de régime',

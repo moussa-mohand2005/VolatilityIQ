@@ -1,4 +1,4 @@
-import { usePresentation } from './presentation'
+import { usePresentation } from '../../i18n/presentation'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useId } from 'react'
 import { OperatorPanel, operatorErrorText, operatorRequest } from './OperatorPanel'
