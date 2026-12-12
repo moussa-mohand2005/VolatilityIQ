@@ -2,7 +2,7 @@
 
 Tableau de bord d’analyse de la volatilité actions. VolatilityIQ mesure l’évolution du risque de Siemens Energy et de SMA Solar Technology, situe chaque titre dans son propre historique et le compare au DAX et au STOXX Europe 600.
 
-[Prise en main](#prise-en-main) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
+[Prise en main](#prise-en-main) · [Parcours de démonstration](#parcours-de-démonstration) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
 
 ![Vue d’ensemble de VolatilityIQ avec indicateurs de volatilité et graphiques historiques](assets/dashboard.png)
 
@@ -31,6 +31,22 @@ VOLATILITYIQ_HOST_DATA_DIR=./data/demo
 
 </details>
 
+## Parcours de démonstration
+
+Une fois le premier instantané publié, utiliser ce parcours pour examiner les résultats et vérifier leur provenance.
+
+| Page | À essayer | Ce que la page montre |
+| --- | --- | --- |
+| **Overview** | Passer de Siemens Energy à SMA Solar en gardant la même fenêtre. | La volatilité actuelle, son évolution et le rang de chaque titre dans son propre historique. |
+| **Risk Analysis** | Examiner un épisode de repli et la distribution des rendements. | La perte du sommet au creux, les dates de récupération disponibles et les statistiques de risque. |
+| **Comparisons** | Ajouter les indices et changer la référence du bêta. | Les performances en base 100, la corrélation et le bêta calculés sur les mêmes séances disponibles. |
+| **Regime Monitor** | Consulter les archives du jour puis afficher la reconstitution. | Les changements de régime, les alertes de franchissement et les lacunes de couverture des archives. |
+| **Portfolio** | Modifier les poids des deux actions et simuler un choc. | La VaR historique, l’Expected Shortfall et la contribution de chaque titre à la volatilité du portefeuille. |
+| **Data Operations** | Ouvrir le détail de la dernière collecte et le catalogue. | La couverture Xetra, les contrôles et rejets, les durées par étape, les tentatives et les dépendances dbt. |
+| **Reports** | Générer un rapport, puis l’exporter en PDF, Excel, CSV ou JSON. | Un résultat conservé avec son instantané source, ses paramètres et la version de la méthode de calcul. |
+| **Methodology** | Vérifier les conventions de calcul. | Les formules, les seuils de régime et le traitement des séances manquantes. |
+| **Settings** | Changer la langue ou les conventions d’affichage. | Une interface en français ou en anglais, avec des formats de dates et de nombres réglables. |
+
 ## Architecture
 
 ![Pipeline VolatilityIQ, de Yahoo Finance au tableau de bord via Parquet, Pandera, dbt, DuckDB et FastAPI](assets/architecture.png)
@@ -43,7 +59,7 @@ Le profil `scheduled` active le planificateur Python. Par défaut, il lance la c
 docker compose --profile scheduled up -d scheduler
 ```
 
-Le répertoire local `data/` conserve les instantanés, les journaux et les rejets. Le panneau d’administration facultatif utilise une file SQLite et un service `operator` pour exécuter les mises à jour autorisées.
+Le répertoire local `data/` conserve les instantanés et les journaux. Les rejets sont isolés dans `data/quarantine/`. Le pipeline remplace le pointeur `current.json` de façon atomique après validation. Le panneau d’administration facultatif utilise une file SQLite et un service `operator` pour exécuter les mises à jour autorisées.
 
 ## Méthode de calcul
 
@@ -60,8 +76,6 @@ Le répertoire local `data/` conserve les instantanés, les journaux et les reje
 | --- | --- |
 | [![Comparaison de la volatilité des actions et des indices](assets/comparisons.png)](assets/comparisons.png) | [![État du pipeline de collecte et de validation](assets/data-operations.png)](assets/data-operations.png) |
 | Compare les titres et les indices sur les mêmes séances. | Présente la fraîcheur, la couverture et les résultats du dernier traitement. |
-
-Les autres vues permettent de suivre les changements de régime, d’examiner les mesures de risque, de simuler un portefeuille et d’exporter des rapports.
 
 ## Vérifications
 
