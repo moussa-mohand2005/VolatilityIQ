@@ -13,5 +13,6 @@ frontend/playwright-report/
 frontend/*.tsbuildinfo
 *.docx
 .superpowers/
+/docs/
 *.[mM][dD]
 !/README.md

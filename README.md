@@ -2,8 +2,6 @@
 
 Tableau de bord de risque pour Siemens Energy et SMA Solar Technology. La vue principale montre comment la volatilité réalisée a évolué et situe son dernier niveau dans l’historique du titre. Les comparaisons avec le DAX et le STOXX Europe 600 utilisent la même fenêtre et la même séance Xetra.
 
-![Tableau de bord VolatilityIQ en mode démonstration, avec données synthétiques](docs/dashboard-demo.png)
-
 ## Lancer en local avec Docker
 
 Dans PowerShell, depuis la racine du projet et avec Docker Desktop en cours d’exécution :
