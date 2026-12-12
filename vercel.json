@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": { "root": "frontend", "framework": "vite" },
+    "backend": { "root": "backend", "runtime": "container", "entrypoint": "Dockerfile.vercel" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/health/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ],
+  "schedules": {
+    "volatilityiq-refresh": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Europe/Berlin",
+      "root": "backend",
+      "entrypoint": "Dockerfile.vercel",
+      "run": ["python", "-m", "volatilityiq.api.vercel"]
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 Tableau de bord d’analyse de la volatilité actions. VolatilityIQ mesure l’évolution du risque de Siemens Energy et de SMA Solar Technology, situe chaque titre dans son propre historique et le compare au DAX et au STOXX Europe 600.
 
-[Prise en main](#prise-en-main) · [Configuration](#configuration) · [Parcours de démonstration](#parcours-de-démonstration) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
+[Prise en main](#prise-en-main) · [Configuration](#configuration) · [Déploiement Vercel](#déploiement-vercel) · [Parcours de démonstration](#parcours-de-démonstration) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
 
 ![Vue d’ensemble de VolatilityIQ avec indicateurs de volatilité et graphiques historiques](assets/dashboard.png)
 
@@ -70,6 +70,14 @@ Laisser `VITE_API_BASE_URL` vide dans `frontend/.env` pour utiliser les routes `
 Pour un front-end hébergé séparément, définir `VITE_API_BASE_URL` avec l’origine HTTPS de l’API avant la compilation. Avec Docker Compose, définir cette variable dans `frontend/.env` et reconstruire le service `web`. Les appels entre origines exigent que le serveur API autorise le domaine du front-end via CORS. Avec une réécriture `/api/` sur le même domaine, laisser la variable vide. Les variables `VITE_*` sont accessibles dans le navigateur.
 
 </details>
+
+## Déploiement Vercel
+
+1. Importer le dépôt dans un projet Vercel Services et conserver la racine du dépôt comme répertoire de projet. Le fichier [`vercel.json`](vercel.json) déclare Vite, FastAPI et la tâche de rafraîchissement.
+2. Créer un stockage Vercel Blob **privé** et le connecter à l’environnement **Production** du projet. Vercel fournit `BLOB_READ_WRITE_TOKEN` aux services et à la tâche planifiée.
+3. Déployer puis lancer `volatilityiq-refresh` depuis **Schedules** pour initialiser les données. Vérifier que `/health/ready` répond avec un statut HTTP 200, puis ouvrir `/dashboard`.
+
+Le navigateur utilise l’API du même domaine. La tâche s’exécute toutes les 30 minutes et le pipeline vérifie si une mise à jour est due selon le calendrier Xetra. Les instantanés DuckDB et l’état du pipeline sont conservés dans Blob entre les exécutions. Les tests et déclenchements manuels s’ajoutent aux opérations de stockage du forfait. [Limites de Schedules](https://vercel.com/docs/schedules/limits) · [Quotas Blob](https://vercel.com/docs/vercel-blob/usage-and-pricing).
 
 ## Parcours de démonstration
 

@@ -3,6 +3,8 @@
 import json
 import math
 import os
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -149,7 +151,12 @@ def _risk_details(prices, returns, start, end, window, reference_years, scale) -
     )
 
 
-def create_app(data_root: Path | None = None) -> FastAPI:
+def create_app(
+    data_root: Path | None = None,
+    *,
+    archived_directory: Callable[[Path], AbstractContextManager[Path]] = nullcontext,
+    scheduler_timeout: timedelta = timedelta(minutes=5),
+) -> FastAPI:
     app = FastAPI(title="VolatilityIQ API", version="1.0.0", openapi_url="/api/v1/openapi.json")
     root = Path(data_root) if data_root is not None else Path(
         os.getenv("VOLATILITYIQ_DATA_DIR", "data")
@@ -211,7 +218,7 @@ def create_app(data_root: Path | None = None) -> FastAPI:
         scheduler = read_scheduler(root)
         if scheduler:
             heartbeat = datetime.fromisoformat(scheduler["heartbeat_at"])
-            scheduler["active"] = datetime.now(UTC) - heartbeat < timedelta(minutes=5)
+            scheduler["active"] = datetime.now(UTC) - heartbeat < scheduler_timeout
         return {
             "snapshot_id": manifest["snapshot_id"], "provider": manifest["provider"],
             "retrieved_at": manifest["retrieved_at"], "expected_session": expected,
@@ -323,7 +330,8 @@ def create_app(data_root: Path | None = None) -> FastAPI:
                 if day not in vintages:
                     return pd.Series(index=pd.DatetimeIndex([]), dtype=float), None, None
                 path, collected = vintages[day]
-                return _regime_volatility(path, symbol, window, day) * scale, path.name, collected
+                with archived_directory(path) as directory:
+                    return _regime_volatility(directory, symbol, window, day) * scale, path.name, collected
 
             result = archived_regime_monitor(
                 sessions, load_vintage, analysis_start,
