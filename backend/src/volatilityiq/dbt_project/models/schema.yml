@@ -1,0 +1,24 @@
+version: 2
+models:
+  - name: dim_instrument
+    description: Instrument registry with coverage dates from the current snapshot.
+    columns:
+      - name: symbol
+        data_tests: [not_null, unique]
+      - name: market
+        description: Primary or benchmark reference market.
+        data_tests: [not_null]
+      - name: sector
+        description: Broad sector for individual equities. Broad indices have no single sector.
+  - name: silver_daily_prices
+    description: Validated daily prices with a registered instrument and one row per session.
+    columns:
+      - name: trading_date
+        data_tests: [not_null]
+      - name: adjusted_close
+        data_tests: [not_null]
+  - name: gold_daily_risk
+    description: Returns and annualized realized volatility linked to the canonical price session.
+    columns:
+      - name: symbol
+        data_tests: [not_null]

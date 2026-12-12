@@ -10,6 +10,9 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+WINDOWS = (20, 30, 60, 90, 120, 252)
+DEFAULT_ANNUALIZATION = 252
+
 
 @dataclass(frozen=True)
 class ReferenceSummary:
@@ -49,25 +52,40 @@ def rolling_volatility(
     if window < 2:
         raise ValueError("window must be at least 2 sessions")
     returns = log_returns(prices, expected_sessions)
-    return (returns.rolling(window=window, min_periods=window).std(ddof=1) * np.sqrt(252)).rename(
+    return (returns.rolling(window=window, min_periods=window).std(ddof=1) * np.sqrt(DEFAULT_ANNUALIZATION)).rename(
         "realized_volatility"
     )
 
 
-def _regime(percentile: float) -> str:
-    if percentile < 10:
+RegimeBoundaries = tuple[float, float, float, float]
+DEFAULT_REGIME_BOUNDARIES: RegimeBoundaries = (10, 25, 75, 90)
+
+
+def validate_regime_boundaries(values: list[float] | RegimeBoundaries) -> RegimeBoundaries:
+    if len(values) != 4:
+        raise ValueError("four regime boundaries are required")
+    low, typical, elevated, exceptional = values
+    if not 0 < low < typical < elevated < exceptional < 100:
+        raise ValueError("regime boundaries must increase strictly between 0 and 100")
+    return low, typical, elevated, exceptional
+
+
+def classify_percentile(percentile: float, boundaries: RegimeBoundaries = DEFAULT_REGIME_BOUNDARIES) -> str:
+    low, typical, elevated, exceptional = boundaries
+    if percentile < low:
         return "very_low"
-    if percentile < 25:
+    if percentile < typical:
         return "low"
-    if percentile < 75:
+    if percentile < elevated:
         return "typical"
-    if percentile < 90:
+    if percentile < exceptional:
         return "elevated"
     return "exceptional"
 
 
 def summarize_reference(
-    volatility: pd.Series, as_of: date, years: int = 3, min_count: int = 252
+    volatility: pd.Series, as_of: date, years: int = 3, min_count: int = 252,
+    *, boundaries: RegimeBoundaries = DEFAULT_REGIME_BOUNDARIES,
 ) -> ReferenceSummary:
     """Compare the latest valid value to prior values in a fixed calendar period."""
     if years < 1 or min_count < 1:
@@ -98,5 +116,5 @@ def summarize_reference(
     }
     return ReferenceSummary(
         current, current_date.date(), quantiles["q50"], percentile, count,
-        reference_start, reference_end, quantiles, _regime(percentile), None
+        reference_start, reference_end, quantiles, classify_percentile(percentile, boundaries), None
     )

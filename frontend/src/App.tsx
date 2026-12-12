@@ -1,378 +1,785 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePresentation } from './presentation'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Activity,
-  ArrowUpRight,
-  CalendarDays,
+  Bell,
+  ChartNoAxesCombined,
   Database,
   Info,
   RefreshCcw,
-  ShieldCheck,
+  Search,
+  Settings,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { fetchAnalytics, fetchInstruments, fetchStatus } from './api'
 import { DistributionChart, PriceChart, VolatilityChart } from './Charts'
-import { formatPercent, formatPercentagePoints, formatPercentile } from './format'
 
-type Window = 20 | 60 | 120
+import {
+  BenchmarksTable,
+  MethodologyPage,
+  RiskAnalysisPanel,
+  RegimeMonitor,
+  regimeText,
+} from './AnalysisPages'
+import { pages, useWorkspacePage } from './workspace'
+import { drawdowns, historicalZScore } from './risk'
+import { DataOperationsPage } from './DataOperations'
+import { RegimeHistory } from './RegimeHistory'
+import { ReportBuilder } from './ReportBuilder'
+import { MultiAssetComparison, MultiAssetPortfolio, availableAssets } from './MultiAssetPages'
+import { SettingsPage, usePreferences } from './Settings'
+import { createPresentation, PresentationContext } from './presentation'
 
-function yearsBefore(value: string, years: number): string {
-  const date = new Date(`${value}T12:00:00Z`)
-  date.setUTCFullYear(date.getUTCFullYear() - years)
+import { WINDOWS, type VolatilityWindow } from './types'
+
+function monthsBefore(value: string, months: number): string {
+  const date = new Date(value + 'T12:00:00Z')
+  const day = date.getUTCDate()
+  date.setUTCDate(1)
+  date.setUTCMonth(date.getUTCMonth() - months)
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+  date.setUTCDate(Math.min(day, lastDay))
   return date.toISOString().slice(0, 10)
 }
 
-function dateLabel(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat('fr-FR', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(new Date(`${value}T12:00:00Z`))
-    : '—'
-}
-
-const regimeLabel: Record<string, string> = {
-  very_low: 'Très faible',
-  low: 'Faible',
-  typical: 'Habituel',
-  elevated: 'Élevé',
-  exceptional: 'Exceptionnel',
-}
-
 export default function App() {
+  const state = usePreferences()
+  const { language, numberLocale, dateFormat } = state.preferences
+  const presentation = useMemo(
+    () => createPresentation(language, numberLocale, dateFormat),
+    [language, numberLocale, dateFormat],
+  )
+  return (
+    <PresentationContext.Provider value={presentation}>
+      <Workspace {...state} />
+    </PresentationContext.Provider>
+  )
+}
+
+function Workspace({ preferences, setPreferences }: ReturnType<typeof usePreferences>) {
+  const { t } = usePresentation()
+  const { formatPercent, formatPercentagePoints, formatPercentile, dateLabel, numeric } =
+    usePresentation()
+  const { path, search: routeSearch, navigate } = useWorkspacePage()
+  const reportKind = new URLSearchParams(routeSearch).get('kind') === 'risk' ? 'risk' : 'volatility'
+  const dashboard = path === '/dashboard'
+  const riskAnalysis = path === '/risk-analysis'
+  const comparisons = path === '/comparisons'
+  const [search, setSearch] = useState('')
   const queryClient = useQueryClient()
-  const [symbol, setSymbol] = useState('ENR.DE')
-  const [horizon, setHorizon] = useState(1)
-  const [window, setWindow] = useState<Window>(20)
-  const [referenceYears, setReferenceYears] = useState(3)
-  const statusQuery = useQuery({ queryKey: ['status'], queryFn: fetchStatus })
-  const instrumentsQuery = useQuery({ queryKey: ['instruments'], queryFn: fetchInstruments })
-  const start = statusQuery.data ? yearsBefore(statusQuery.data.as_of, horizon) : ''
-  const analyticsQuery = useQuery({
-    queryKey: ['analytics', symbol, start, window, referenceYears],
-    queryFn: () => fetchAnalytics(symbol, start, window, referenceYears),
-    enabled: Boolean(start),
+  const [symbol, setSymbol] = useState(preferences.symbol)
+  const [horizon, setHorizon] = useState(preferences.horizon)
+  const [window, setWindow] = useState<VolatilityWindow>(preferences.window)
+  const [asOf, setAsOf] = useState('')
+  const [customStart, setCustomStart] = useState('')
+  const [benchmark, setBenchmark] = useState(preferences.benchmark)
+  const [referenceYears, setReferenceYears] = useState(preferences.referenceYears)
+  const statusQuery = useQuery({
+    queryKey: ['status'],
+    queryFn: fetchStatus,
+    refetchInterval: path === '/regimes' ? 60_000 : false,
   })
-  const failed = statusQuery.isError || instrumentsQuery.isError || analyticsQuery.isError
+  const instrumentsQuery = useQuery({ queryKey: ['instruments'], queryFn: fetchInstruments })
+  const end = asOf || statusQuery.data?.as_of || ''
+  const start = end
+    ? horizon
+      ? monthsBefore(end, horizon)
+      : customStart || monthsBefore(end, 12)
+    : ''
+  const invalidDates = Boolean(
+    end && (start > end || (statusQuery.data && end > statusQuery.data.as_of)),
+  )
+  const needsAnalytics =
+    path !== '/methodology' && path !== '/settings' && path !== '/data-operations'
+  const canAnalyze = Boolean(
+    start && !invalidDates && needsAnalytics && path !== '/reports' && !comparisons,
+  )
+  const fetchWindow = (requestedSymbol: string, sessions: VolatilityWindow, detail = false) =>
+    fetchAnalytics(
+      requestedSymbol,
+      start,
+      sessions,
+      referenceYears,
+      end,
+      detail,
+      preferences.boundaries,
+      preferences.annualizationFactor,
+    )
+  const queryFor = (requestedSymbol: string, sessions: VolatilityWindow, detail = false) =>
+    [
+      'analytics',
+      statusQuery.data?.snapshot_id,
+      requestedSymbol,
+      start,
+      sessions,
+      referenceYears,
+      end,
+      detail,
+      preferences.boundaries,
+      preferences.annualizationFactor,
+    ] as const
+  const analyticsQuery = useQuery({
+    queryKey: queryFor(symbol, window, riskAnalysis),
+    queryFn: () => fetchWindow(symbol, window, riskAnalysis),
+    enabled: canAnalyze,
+  })
+  const instruments = instrumentsQuery.data ?? []
+  const activeInstrument = instruments.find((instrument) => instrument.symbol === symbol)
+  const monitorWindows = WINDOWS
+  const alternateWindow = window === 20 ? 60 : 20
+  const alternate = useQuery({
+    queryKey: queryFor(symbol, alternateWindow),
+    queryFn: () => fetchWindow(symbol, alternateWindow),
+    enabled: Boolean(canAnalyze && dashboard),
+  })
+  const monitor = useQueries({
+    queries: monitorWindows.map((sessions) => ({
+      queryKey: queryFor(symbol, sessions),
+      queryFn: () => fetchWindow(symbol, sessions),
+      enabled: Boolean(canAnalyze && path === '/regimes'),
+    })),
+  })
+  const failed =
+    statusQuery.isError || (!comparisons && (instrumentsQuery.isError || analyticsQuery.isError))
   const loading =
-    !failed && (statusQuery.isPending || instrumentsQuery.isPending || analyticsQuery.isPending)
+    needsAnalytics &&
+    path !== '/reports' &&
+    !invalidDates &&
+    !failed &&
+    (statusQuery.isPending ||
+      (!comparisons && (instrumentsQuery.isPending || analyticsQuery.isPending)))
   const data = analyticsQuery.data
+  const dailyReturn = data?.return_series?.at(-1)?.value
   const status = statusQuery.data
-  const activeName =
-    instrumentsQuery.data?.find((instrument) => instrument.symbol === symbol)?.name ?? symbol
+  const synthetic = status?.provider === 'synthetic_fixture'
+  const activeName = activeInstrument?.name ?? symbol
+  const available = availableAssets(
+    status?.available_symbols ??
+      data?.benchmarks?.filter((item) => item.volatility !== null).map((item) => item.symbol) ??
+      [],
+    status?.provider ?? '',
+  )
+  const initialBenchmark =
+    available.find((id) => id === (benchmark === 'all' ? '^GDAXI' : benchmark)) ?? null
+  const pageTitle = pages.find((page) => page.path === path)?.label
+
+  const drawdown = drawdowns(data?.price_series ?? [])
+  const alternative =
+    alternate.data &&
+    data?.metadata.volatility_date &&
+    alternate.data.metadata.window_sessions === alternateWindow &&
+    alternate.data.metadata.snapshot_id === data.metadata.snapshot_id &&
+    alternate.data.metadata.volatility_date === data.metadata.volatility_date
+      ? alternate.data.summary.current
+      : null
+  const zScore =
+    data && data.summary.percentile !== null
+      ? historicalZScore(data.summary.current, data.reference_distribution)
+      : null
+  const regime = data?.summary.regime
+  const regimeLabel = t(regimeText(regime))
+  const riskTone =
+    regime === 'exceptional' ? 'danger' : regime === 'elevated' ? 'caution' : 'neutral'
 
   return (
     <div className="app-shell">
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="#top" aria-label="VolatilityIQ, accueil">
-            <span className="brand-mark">
-              <Activity size={19} strokeWidth={2.3} />
-            </span>
+          <a className="brand" href="/dashboard" onClick={(event) => navigate(event, '/dashboard')}>
+            <ChartNoAxesCombined size={20} aria-hidden="true" />
             <span>
-              VOLATILITY<span className="brand-accent">IQ</span>
+              Volatility<span className="brand-accent">IQ</span>
             </span>
           </a>
-          <div className="header-right">
-            <span className="header-tag">ANALYSE DE RISQUE · ACTIONS EUROPÉENNES</span>
-            <span className="header-divider" />
-            <span className="header-status">
-              <span className={`status-dot ${status?.stale ? 'warning' : ''}`} />
-              {status?.stale ? 'Données à actualiser' : 'Données de clôture'}
-            </span>
-          </div>
+          <span className="header-role">{t('Analyse du risque actions')}</span>
+          <form
+            className="ticker-search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const term = search.trim().toLowerCase()
+              if (!term) return
+              const match = instruments.find(
+                ({ symbol, name }) =>
+                  symbol.toLowerCase().includes(term) || name.toLowerCase().includes(term),
+              )
+              if (match) {
+                setSymbol(match.symbol)
+                setSearch('')
+              }
+            }}
+          >
+            <Search size={16} aria-hidden="true" />
+            <input
+              aria-label={t('Rechercher un instrument')}
+              list="tickers"
+              value={search}
+              placeholder={t('Rechercher un instrument')}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <datalist id="tickers">
+              {instruments.map(({ symbol, name }) => (
+                <option key={symbol} value={symbol}>
+                  {name}
+                </option>
+              ))}
+            </datalist>
+          </form>
+          <details className="header-menu">
+            <summary aria-label={t('État des données')}>
+              <Bell size={17} aria-hidden="true" />
+            </summary>
+            <div className="panel">
+              <h3>{t('État des données')}</h3>
+              {status ? (
+                <p>
+                  {status.stale ? t('Données à actualiser') : t('Instantané disponible')} ·{' '}
+                  {dateLabel(status.as_of)}
+                </p>
+              ) : (
+                <p>{t('Instantané indisponible.')}</p>
+              )}
+              {synthetic && <p>{t('Données synthétiques.')}</p>}
+            </div>
+          </details>
+          <details className="header-menu">
+            <summary aria-label={t('Réglages')}>
+              <Settings size={17} aria-hidden="true" />
+            </summary>
+            <div className="panel">
+              <button
+                className="retry-button"
+                type="button"
+                onClick={() => {
+                  setSymbol('ENR.DE')
+                  setHorizon(60)
+                  setAsOf('')
+                  setCustomStart('')
+                  setBenchmark('all')
+                  setWindow(20)
+                  setReferenceYears(5)
+                }}
+              >
+                {t('Réinitialiser les filtres')}
+              </button>
+            </div>
+          </details>
         </div>
       </header>
+      <nav className="workspace-nav" aria-label={t('Navigation du tableau de bord')}>
+        {pages.map(({ path: route, label, icon: Icon }) => (
+          <a
+            key={route}
+            href={route}
+            aria-current={path === route ? 'page' : undefined}
+            onClick={(event) => navigate(event, route)}
+          >
+            <Icon size={16} aria-hidden="true" /> {label}
+          </a>
+        ))}
+      </nav>
 
       <main id="top" className="main-container">
-        <div className="breadcrumb">
-          TABLEAU DE BORD <span>/</span> ANALYSE DE VOLATILITÉ
-        </div>
-        <section className="intro">
-          <div>
-            <div className="eyebrow">
-              <span className="eyebrow-line" /> INTELLIGENCE DU RISQUE
+        <h1 className={dashboard ? 'sr-only' : 'page-title'}>{pageTitle}</h1>
+        {needsAnalytics && (
+          <section
+            className={comparisons ? 'controls comparison-controls' : 'controls'}
+            aria-label={t("Paramètres d'analyse")}
+          >
+            {!comparisons && (
+              <div className="control-group instrument-control">
+                <label htmlFor="instrument">Instrument</label>
+                <div className="select-wrap">
+                  <select
+                    id="instrument"
+                    value={symbol}
+                    onChange={(event) => setSymbol(event.target.value)}
+                  >
+                    {(
+                      instrumentsQuery.data ?? [
+                        { symbol: 'ENR.DE', name: 'Siemens Energy' },
+                        { symbol: 'S92.DE', name: 'SMA Solar Technology' },
+                      ]
+                    ).map((instrument) => (
+                      <option key={instrument.symbol} value={instrument.symbol}>
+                        {instrument.name} · {instrument.symbol}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+            <div className="control-group">
+              <label htmlFor="horizon">{t('Période affichée')}</label>
+              <div className="select-wrap">
+                <select
+                  id="horizon"
+                  value={horizon}
+                  onChange={(event) => setHorizon(Number(event.target.value))}
+                >
+                  <option value={1}>{t('1 mois')}</option>
+                  <option value={3}>{t('3 mois')}</option>
+                  <option value={6}>{t('6 mois')}</option>
+                  <option value={12}>{t('1 an')}</option>
+                  <option value={36}>{t('3 ans')}</option>
+                  <option value={60}>{t('5 ans')}</option>
+                  <option value={0}>{t('Personnalisée')}</option>
+                </select>
+              </div>
             </div>
-            <h1>
-              La volatilité, <em>en perspective.</em>
-            </h1>
-            <p>
-              Comprenez l'évolution du risque d'un titre et situez son niveau actuel par rapport à
-              son propre historique.
-            </p>
-          </div>
-          <div className="intro-meta">
-            <CalendarDays size={16} />
-            <span>
-              Dernière séance <strong>{dateLabel(status?.as_of ?? null)}</strong>
-            </span>
-          </div>
-        </section>
-
-        <section className="controls" aria-label="Paramètres d'analyse">
-          <div className="control-group instrument-control">
-            <label htmlFor="instrument">Instrument</label>
-            <div className="select-wrap">
-              <select
-                id="instrument"
-                value={symbol}
-                onChange={(event) => setSymbol(event.target.value)}
-              >
-                {(
-                  instrumentsQuery.data ?? [
-                    { symbol: 'ENR.DE', name: 'Siemens Energy' },
-                    { symbol: 'S92.DE', name: 'SMA Solar Technology' },
-                  ]
-                ).map((instrument) => (
-                  <option key={instrument.symbol} value={instrument.symbol}>
-                    {instrument.name} · {instrument.symbol}
-                  </option>
-                ))}
-              </select>
+            <div className="control-group">
+              <label htmlFor="window">{t('Fenêtre de calcul')}</label>
+              <div className="select-wrap">
+                <select
+                  id="window"
+                  value={window}
+                  onChange={(event) => setWindow(Number(event.target.value) as VolatilityWindow)}
+                >
+                  {WINDOWS.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                      {' ' + t('séances')}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
-          <div className="control-group">
-            <label htmlFor="horizon">Période affichée</label>
-            <div className="select-wrap">
-              <select
-                id="horizon"
-                value={horizon}
-                onChange={(event) => setHorizon(Number(event.target.value))}
-              >
-                <option value={1}>1 an</option>
-                <option value={3}>3 ans</option>
-                <option value={5}>5 ans</option>
-              </select>
+            <div className="control-group">
+              <label htmlFor="reference">{t('Référence historique')}</label>
+              <div className="select-wrap">
+                <select
+                  id="reference"
+                  value={referenceYears}
+                  onChange={(event) => setReferenceYears(Number(event.target.value))}
+                >
+                  <option value={3}>{t('3 ans')}</option>
+                  <option value={5}>{t('5 ans')}</option>
+                  <option value={1}>{t('1 an')}</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div className="control-group">
-            <label htmlFor="window">Fenêtre de calcul</label>
-            <div className="select-wrap">
-              <select
-                id="window"
-                value={window}
-                onChange={(event) => setWindow(Number(event.target.value) as Window)}
-              >
-                <option value={20}>20 séances</option>
-                <option value={60}>60 séances</option>
-                <option value={120}>120 séances</option>
-              </select>
+            <div className="control-group">
+              <label htmlFor="as-of">{t('Date d’analyse')}</label>
+              <input
+                id="as-of"
+                type="date"
+                value={asOf}
+                max={statusQuery.data?.as_of}
+                onChange={(event) => setAsOf(event.target.value)}
+              />
             </div>
-          </div>
-          <div className="control-group">
-            <label htmlFor="reference">Référence historique</label>
-            <div className="select-wrap">
-              <select
-                id="reference"
-                value={referenceYears}
-                onChange={(event) => setReferenceYears(Number(event.target.value))}
-              >
-                <option value={3}>3 ans</option>
-                <option value={5}>5 ans</option>
-                <option value={1}>1 an</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
+            {horizon === 0 && (
+              <div className="control-group">
+                <label htmlFor="custom-start">{t('Date de début')}</label>
+                <input
+                  id="custom-start"
+                  type="date"
+                  value={customStart}
+                  max={end}
+                  onChange={(event) => setCustomStart(event.target.value)}
+                />
+              </div>
+            )}
+            {!comparisons && (
+              <div className="control-group">
+                <label htmlFor="benchmark">{t('Indice de référence')}</label>
+                <select
+                  id="benchmark"
+                  value={benchmark}
+                  onChange={(event) => setBenchmark(event.target.value)}
+                >
+                  <option value="all">{t('DAX et STOXX Europe 600')}</option>
+                  <option value="^GDAXI">DAX</option>
+                  <option value="^STOXX">STOXX Europe 600</option>
+                </select>
+              </div>
+            )}
+          </section>
+        )}
+        {invalidDates && needsAnalytics && (
+          <p role="alert" className="warning-banner">
+            {t('Sélectionnez une période valide dans les données disponibles.')}
+          </p>
+        )}
+        {path === '/methodology' && <MethodologyPage />}
+        {path === '/data-operations' && <DataOperationsPage />}
+        {path === '/settings' && (
+          <SettingsPage
+            preferences={preferences}
+            update={(value) => setPreferences((old) => ({ ...old, ...value }))}
+          />
+        )}
+        {path === '/reports' && (
+          <ReportBuilder
+            key={reportKind}
+            initialKind={reportKind}
+            start={start}
+            end={end}
+            symbol={symbol}
+            window={window}
+            referenceYears={referenceYears}
+            available={available}
+            initialBenchmark={initialBenchmark}
+            defaultLanguage={preferences.reportLanguage}
+            boundaries={preferences.boundaries}
+            annualizationFactor={preferences.annualizationFactor}
+          />
+        )}
         {loading && (
           <div role="status" className="state-card">
-            <RefreshCcw className="spin" size={22} />
-            <h2>Chargement des données…</h2>
-            <p>Préparation de l'analyse de volatilité.</p>
+            <RefreshCcw size={22} />
+            <h2>{t('Chargement des données…')}</h2>
           </div>
         )}
-        {failed && (
+        {failed && needsAnalytics && path !== '/reports' && (
           <div role="alert" className="state-card">
             <Database size={25} />
-            <h2>Données indisponibles</h2>
+            <h2>{t('Données indisponibles')}</h2>
             <p>
-              Le snapshot de marché est indisponible. Vérifiez le service de données puis réessayez.
+              {t(
+                'Le snapshot de marché est indisponible. Vérifiez le service de données puis réessayez.',
+              )}
             </p>
             <button
               type="button"
               className="retry-button"
               onClick={() => queryClient.invalidateQueries()}
             >
-              Réessayer
+              {t('Réessayer')}
             </button>
           </div>
         )}
 
-        {!loading && !failed && data && (
+        {synthetic &&
+          !invalidDates &&
+          !loading &&
+          !failed &&
+          (comparisons || (canAnalyze && data)) && (
+            <div className="warning-banner synthetic-banner" role="status">
+              <Info size={17} />
+              <span>{t('Données synthétiques')}</span>
+            </div>
+          )}
+        {comparisons && status && start && !invalidDates && !loading && !failed && (
+          <>
+            {status.stale && (
+              <div className="warning-banner" role="status">
+                <Info size={17} />
+                <span>{t('Données à actualiser.')}</span>
+              </div>
+            )}
+            <MultiAssetComparison
+              start={start}
+              end={end}
+              snapshotId={status.snapshot_id}
+              window={window}
+              referenceYears={referenceYears}
+              available={available}
+              initialBenchmark={initialBenchmark}
+              annualizationFactor={preferences.annualizationFactor}
+            />
+          </>
+        )}
+        {canAnalyze && !loading && !failed && data && (
           <>
             {(status?.stale || data.metadata.warnings.length > 0) && (
               <div className="warning-banner" role="status">
                 <Info size={17} />
                 <span>
-                  {status?.stale ? 'Les données ne couvrent pas la dernière séance terminée. ' : ''}
-                  {data.metadata.warnings.join(' · ')}
+                  {data.metadata.warnings
+                    .map((warning) => {
+                      const missing = /^(\d+) séances absentes$/.exec(warning)
+                      return missing
+                        ? t('{count} séances absentes', { count: numeric(Number(missing[1])) })
+                        : t(warning)
+                    })
+                    .join(' · ') || t('Données à actualiser.')}
                 </span>
               </div>
             )}
             <div className="section-heading">
               <div>
-                <span className="section-kicker">SYNTHÈSE</span>
                 <h2>
                   {activeName} <span className="symbol-label">{symbol}</span>
                 </h2>
               </div>
-              <span className="as-of-label">AU {dateLabel(data.metadata.as_of).toUpperCase()}</span>
+              {data.price_series.length > 0 && (
+                <span className="analysis-range">
+                  {dateLabel(data.price_series[0].date)} –{' '}
+                  {dateLabel(data.price_series.at(-1)?.date ?? null)}
+                </span>
+              )}
             </div>
-            <section className="kpi-grid" aria-label="Indicateurs de volatilité">
-              <article className="kpi-card featured">
-                <span className="kpi-label">
-                  VOLATILITÉ ACTUELLE <Info size={14} aria-hidden="true" />
-                </span>
-                <strong>{formatPercent(data.summary.current)}</strong>
-                <span className="kpi-foot">Annualisée · {window} séances de bourse</span>
-              </article>
-              <article className="kpi-card">
-                <span className="kpi-label">MÉDIANE HISTORIQUE</span>
-                <strong>{formatPercent(data.summary.median)}</strong>
-                <span className="kpi-foot">Référence de {referenceYears} ans</span>
-              </article>
-              <article className="kpi-card">
-                <span className="kpi-label">RANG HISTORIQUE</span>
-                <strong>{formatPercentile(data.summary.percentile)}</strong>
-                <span className="kpi-foot">Sur {data.metadata.reference_count} observations</span>
-              </article>
-              <article className="kpi-card">
-                <span className="kpi-label">SITUATION ACTUELLE</span>
-                <strong className="regime-value">
-                  {data.summary.regime ? regimeLabel[data.summary.regime] : 'Indisponible'}
-                </strong>
-                <span className="kpi-foot">
-                  {formatPercentagePoints(data.summary.difference_percentage_points)} vs médiane
-                </span>
-              </article>
-            </section>
+            {(dashboard || riskAnalysis) && (
+              <>
+                <section className="kpi-grid" aria-label={t('Indicateurs de volatilité')}>
+                  <article className="kpi-card primary-kpi">
+                    <span className="kpi-label">{t('Volatilité actuelle')}</span>
+                    <strong>{formatPercent(data.summary.current)}</strong>
+                    <span className="kpi-foot">
+                      {t('Annualisée ·') + ' '}
+                      {window}
+                      {' ' + t('séances')}
+                    </span>
+                  </article>
+                  {dashboard && (
+                    <article className="kpi-card">
+                      <span className="kpi-label">
+                        {t('Volatilité') + ' '}
+                        {alternateWindow}
+                        {' ' + t('séances')}
+                      </span>
+                      <strong>{formatPercent(alternative)}</strong>
+                      <span className="kpi-foot">{t('Annualisée')}</span>
+                    </article>
+                  )}
+                  <article className="kpi-card">
+                    <span
+                      className="kpi-label"
+                      title={t('Valeur centrale des observations de référence')}
+                    >
+                      {t('Médiane historique')}
+                    </span>
+                    <strong>{formatPercent(data.summary.median)}</strong>
+                    {data.summary.mean != null && (
+                      <span className="kpi-foot">
+                        {t('Moy.') + ' '}
+                        {formatPercent(data.summary.mean)}
+                      </span>
+                    )}
+                  </article>
+                  <article className="kpi-card">
+                    <span className="kpi-label">{t('Rang historique')}</span>
+                    <strong>{formatPercentile(data.summary.percentile)}</strong>
+                    <span className="kpi-foot">{data.metadata.reference_count} observations</span>
+                  </article>
+                  <article className="kpi-card">
+                    <span className="kpi-label">{t('Score Z')}</span>
+                    <strong>
+                      {numeric(zScore, {
+                        signDisplay: 'exceptZero',
+                        maximumFractionDigits: 2,
+                        minimumFractionDigits: 2,
+                      })}
+                    </strong>
+                    <span className="kpi-foot">{t('Écarts-types')}</span>
+                  </article>
+                  <article className="kpi-card">
+                    <span className="kpi-label">{t('Repli maximal')}</span>
+                    <strong className="loss-value">{formatPercent(drawdown.maximum)}</strong>
+                    <span className="kpi-foot">{t('Période affichée')}</span>
+                  </article>
+                  <article className="kpi-card">
+                    <span className="kpi-label">{t('Régime de volatilité')}</span>
+                    <strong className={`regime-value ${riskTone}`}>{regimeLabel}</strong>
+                    <span className="kpi-foot">
+                      {formatPercentagePoints(data.summary.difference_percentage_points)}
+                      {' ' + t('vs médiane')}
+                    </span>
+                  </article>
+                </section>
 
-            <section className="chart-grid" aria-label="Évolution et contexte historique">
-              <article className="panel wide-panel">
-                <div className="panel-head">
-                  <div>
-                    <span className="section-kicker">ÉVOLUTION</span>
-                    <h3>Volatilité réalisée</h3>
-                    <p>Fenêtre glissante de {window} séances, annualisée</p>
-                  </div>
-                  <span className="panel-icon">
-                    <Activity size={17} />
-                  </span>
-                </div>
-                <div className="chart-key">
-                  <span>
-                    <i className="key-line main" /> Volatilité
-                  </span>
-                  <span>
-                    <i className="key-line dashed" /> Médiane de référence
-                  </span>
-                  <span>
-                    <i className="key-box" /> Q25–Q75 de référence
-                  </span>
-                </div>
-                <VolatilityChart
-                  series={data.volatility_series}
-                  median={data.summary.median}
-                  quantiles={data.summary.quantiles}
+                <section
+                  id="volatilite"
+                  className="chart-grid"
+                  aria-label={t('Évolution et contexte historique')}
+                >
+                  <article className="panel wide-panel">
+                    <div className="panel-head">
+                      <div>
+                        <h3>{t('Volatilité réalisée et plage historique')}</h3>
+                      </div>
+                    </div>
+                    <VolatilityChart
+                      series={data.volatility_series}
+                      highlightLatest
+                      median={data.summary.median}
+                      mean={data.summary.mean ?? null}
+                      quantiles={data.summary.quantiles}
+                      extremes={
+                        data.reference_distribution.length
+                          ? [
+                              Math.min(...data.reference_distribution),
+                              Math.max(...data.reference_distribution),
+                            ]
+                          : undefined
+                      }
+                    />
+                  </article>
+                  <article className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h3>{t('Distribution historique')}</h3>
+                        <p>
+                          {dateLabel(data.metadata.reference_start)} –{' '}
+                          {dateLabel(data.metadata.reference_end)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="chart-key">
+                      <span>
+                        <i className="key-line current" />
+                        {' ' + t('Niveau actuel')}
+                      </span>
+                    </div>
+                    <DistributionChart
+                      values={data.reference_distribution}
+                      current={data.summary.current}
+                    />
+                  </article>
+                </section>
+
+                {dashboard && (
+                  <section className="chart-grid lower-workspace">
+                    <article id="cours" className="panel price-panel">
+                      <h3>{t('Cours ajusté et repli')}</h3>
+                      <div className="chart-key">
+                        <span>
+                          <i className="key-line price" />
+                          {' ' + t('Cours (')}
+                          {data.metadata.currency})
+                        </span>
+                        <span>
+                          <i className="key-line drawdown" />
+                          {' ' + t('Repli (%)')}
+                        </span>
+                      </div>
+                      <PriceChart
+                        series={data.price_series}
+                        currency={data.metadata.currency}
+                        drawdown={drawdown.series}
+                      />
+                    </article>
+                    <div className="side-panels">
+                      <article className="panel signal-panel">
+                        <h3>{t('Signal de risque')}</h3>
+                        <p className={`signal-label ${riskTone}`}>{regimeLabel}</p>
+                        <p className="analysis-note">
+                          {regime === 'typical'
+                            ? t('Dans la zone habituelle de son historique.')
+                            : regime
+                              ? t('Hors de la zone habituelle de son historique.')
+                              : t(
+                                  data.summary.current == null
+                                    ? 'Volatilité indisponible : historique valide insuffisant.'
+                                    : 'Comparaison historique indisponible : échantillon de référence insuffisant.',
+                                )}
+                        </p>
+                      </article>
+                      <div className="overview-details">
+                        <article className="panel">
+                          <h3>{t('Indices de référence')}</h3>
+                          <BenchmarksTable data={data} benchmark={benchmark} />
+                        </article>
+                        <article className="panel" id="fiche">
+                          <h3>Instrument</h3>
+                          <dl className="instrument-facts">
+                            <div>
+                              <dt>Code</dt>
+                              <dd>{symbol}</dd>
+                            </div>
+                            <div>
+                              <dt>{t('Devise')}</dt>
+                              <dd>{data.metadata.currency}</dd>
+                            </div>
+                            <div>
+                              <dt>{t('Calendrier')}</dt>
+                              <dd>Xetra</dd>
+                            </div>
+                            <div>
+                              <dt>Source</dt>
+                              <dd>{synthetic ? 'Simulation' : 'Yahoo Finance'}</dd>
+                            </div>
+                            <div>
+                              <dt>{t('Dernière séance')}</dt>
+                              <dd>
+                                {dateLabel(
+                                  data.metadata.last_price_date ?? data.price_series.at(-1)?.date,
+                                )}
+                              </dd>
+                            </div>
+                            {data.metadata.volatility_date &&
+                              data.metadata.volatility_date !== data.metadata.last_price_date && (
+                                <div>
+                                  <dt>{t('Séance de volatilité')}</dt>
+                                  <dd>{dateLabel(data.metadata.volatility_date)}</dd>
+                                </div>
+                              )}
+                            <div>
+                              <dt>{t('Clôture ajustée')}</dt>
+                              <dd>
+                                {numeric(data.price_series.at(-1)?.value, {
+                                  style: 'currency',
+                                  currency: data.metadata.currency,
+                                })}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>{t('Variation sur la séance')}</dt>
+                              <dd>
+                                {formatPercent(
+                                  dailyReturn == null ? null : Math.expm1(dailyReturn),
+                                )}
+                              </dd>
+                            </div>
+                          </dl>
+                        </article>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+            {path === '/regimes' && (
+              <>
+                <RegimeHistory
+                  symbol={symbol}
+                  start={start}
+                  end={end}
+                  window={window}
+                  referenceYears={referenceYears}
+                  snapshotId={data.metadata.snapshot_id}
+                  alertLimits={preferences.alertLimits}
+                  boundaries={preferences.boundaries}
+                  annualizationFactor={preferences.annualizationFactor}
                 />
-              </article>
-              <article className="panel">
-                <div className="panel-head">
-                  <div>
-                    <span className="section-kicker">CONTEXTE</span>
-                    <h3>Distribution historique</h3>
-                    <p>
-                      Référence : {dateLabel(data.metadata.reference_start)} –{' '}
-                      {dateLabel(data.metadata.reference_end)}
-                    </p>
-                  </div>
-                  <span className="panel-icon">
-                    <ArrowUpRight size={17} />
-                  </span>
-                </div>
-                <div className="chart-key">
-                  <span>
-                    <i className="key-line current" /> Niveau actuel
-                  </span>
-                </div>
-                <DistributionChart
-                  values={data.reference_distribution}
-                  current={data.summary.current}
+                <RegimeMonitor
+                  boundaries={preferences.boundaries}
+                  windows={monitorWindows.map((sessions, i) => ({
+                    sessions,
+                    analysis:
+                      monitor[i].data?.metadata.snapshot_id === data.metadata.snapshot_id
+                        ? monitor[i].data
+                        : undefined,
+                    pending: monitor[i].isPending,
+                  }))}
                 />
-              </article>
-            </section>
-
-            <section className="lower-grid">
-              <article className="panel price-panel">
-                <div className="panel-head">
-                  <div>
-                    <span className="section-kicker">COURS</span>
-                    <h3>Prix de clôture ajusté</h3>
-                    <p>Évolution du titre · {data.metadata.currency}</p>
-                  </div>
-                </div>
-                <PriceChart series={data.price_series} currency={data.metadata.currency} />
-              </article>
-              <article className="insight-panel">
-                <div className="insight-icon">
-                  <ShieldCheck size={20} />
-                </div>
-                <span className="section-kicker">LECTURE DU RISQUE</span>
-                <h3>Ce que disent les données</h3>
-                <p className="insight-copy">{data.summary.interpretation_fr}</p>
-                <div className="insight-note">
-                  <Info size={16} />
-                  <span>
-                    Cette analyse décrit la variabilité passée des rendements. Elle ne constitue ni
-                    une prévision ni un conseil d'investissement.
-                  </span>
-                </div>
-              </article>
-            </section>
-
-            <section className="method-section" aria-label="Méthodologie et provenance">
-              <div>
-                <span className="section-kicker">TRANSPARENCE</span>
-                <h2>Méthodologie & données</h2>
-              </div>
-              <div className="method-grid">
-                <div>
-                  <h4>Calcul de volatilité</h4>
-                  <p>
-                    Écart-type des rendements logarithmiques quotidiens du cours ajusté sur {window}{' '}
-                    séances valides, multiplié par √252. Les fenêtres incomplètes restent
-                    indisponibles.
-                  </p>
-                </div>
-                <div>
-                  <h4>Comparaison historique</h4>
-                  <p>
-                    Le percentile compare la valeur actuelle aux observations antérieures des{' '}
-                    {referenceYears} dernières années, sans inclure la séance actuelle. Les égalités
-                    utilisent le rang moyen.
-                  </p>
-                </div>
-                <div>
-                  <h4>Source & fraîcheur</h4>
-                  <p>
-                    Données journalières Yahoo Finance via yfinance, en EUR. Dernière observation :{' '}
-                    {dateLabel(data.metadata.as_of)}. Snapshot{' '}
-                    {data.metadata.snapshot_id.slice(0, 8)}.
-                  </p>
-                </div>
-              </div>
-            </section>
+              </>
+            )}
+            {path === '/portfolio' && (
+              <MultiAssetPortfolio
+                annualizationFactor={preferences.annualizationFactor}
+                start={start}
+                end={end}
+                snapshotId={data.metadata.snapshot_id}
+                available={available}
+              />
+            )}
+            {riskAnalysis && (
+              <RiskAnalysisPanel
+                data={data}
+                reportLink={
+                  <a
+                    className="retry-button"
+                    href="/reports?kind=risk"
+                    onClick={(event) => navigate(event, '/reports', '?kind=risk')}
+                  >
+                    {t('Préparer un rapport de risque')}
+                  </a>
+                }
+              />
+            )}
           </>
         )}
       </main>
-      <footer className="site-footer">
-        <span>
-          VOLATILITYIQ <span>·</span> ANALYSE DES MARCHÉS EUROPÉENS
-        </span>
-        <span>Prototype d'analyse descriptive · Données à vérifier avant toute décision</span>
-      </footer>
     </div>
   )
 }

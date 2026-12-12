@@ -29,3 +29,15 @@ def test_refresh_validate_and_status_use_same_snapshot(tmp_path, capsys):
 
     assert main(["status", "--data-root", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out)["snapshot_id"] == published["snapshot_id"]
+
+
+def test_refresh_synthetic_mode_is_clearly_labeled(tmp_path, capsys):
+    now = lambda: datetime(2026, 1, 9, 18, tzinfo=UTC)
+
+    assert main(
+        ["refresh", "--data-root", str(tmp_path), "--start", "2024-01-02", "--mode", "synthetic"],
+        now_fn=now,
+    ) == 0
+    capsys.readouterr()
+    assert main(["status", "--data-root", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out)["provider"] == "synthetic_fixture"

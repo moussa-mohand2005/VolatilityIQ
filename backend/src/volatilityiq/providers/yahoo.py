@@ -5,16 +5,28 @@ from datetime import date
 from typing import Any
 
 import pandas as pd
+from curl_cffi.requests.exceptions import ConnectionError as CurlConnectionError
+from curl_cffi.requests.exceptions import Timeout as CurlTimeout
+from yfinance.exceptions import YFRateLimitError
+
+from volatilityiq.instruments import BENCHMARKS, EQUITIES
 
 _FIELDS = ("Open", "High", "Low", "Close", "Adj Close", "Volume")
 _OUTPUT = (
     "symbol", "trading_date", "open", "high", "low", "close", "adjusted_close", "volume"
 )
-_SUPPORTED = frozenset({"ENR.DE", "S92.DE"})
+
+
+class TransientSourceError(ConnectionError):
+    """A temporary provider problem that may succeed on a bounded retry."""
 
 
 class YahooProvider:
     """Daily historical adapter; provider access occurs only in the refresh job."""
+
+    name = "yfinance"
+    adjustment_method = "Yahoo adjusted close"
+    benchmark_symbols = tuple(BENCHMARKS)
 
     def __init__(self, ticker_factory: Callable[[str], Any] | None = None):
         if ticker_factory is None:
@@ -29,17 +41,20 @@ class YahooProvider:
 
     def fetch_raw(self, symbol: str, start: date, end: date) -> pd.DataFrame:
         """Keep the source frame and field names for immutable bronze storage."""
-        if symbol not in _SUPPORTED:
+        if symbol not in EQUITIES and symbol not in BENCHMARKS:
             raise ValueError(f"unsupported symbol: {symbol}")
         if start >= end:
             raise ValueError("start must precede end")
         ticker = self._ticker_factory(symbol)
-        frame = ticker.history(
-            start=start.isoformat(), end=end.isoformat(), interval="1d",
-            auto_adjust=False, actions=False,
-        )
+        try:
+            frame = ticker.history(
+                start=start.isoformat(), end=end.isoformat(), interval="1d",
+                auto_adjust=False, actions=False, timeout=10,
+            )
+        except (CurlConnectionError, CurlTimeout, YFRateLimitError) as exc:
+            raise TransientSourceError(f"temporary market source failure for {symbol}") from exc
         if frame.empty:
-            raise ValueError(f"no market observations for {symbol} in requested period")
+            raise TransientSourceError(f"no market observations for {symbol} in requested period")
         return frame
 
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -50,7 +50,10 @@ function renderApp() {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('dashboard', () => {
   it('shows loading and then the contextual risk metrics', async () => {
@@ -84,7 +87,7 @@ describe('dashboard', () => {
     expect(await screen.findByText('32,4 %')).toBeInTheDocument()
     expect(screen.getByText('24,8 %')).toBeInTheDocument()
     expect(screen.getByText('87e')).toBeInTheDocument()
-    expect(screen.getByText(/Volatilité élevée/)).toBeInTheDocument()
+    expect(screen.getByText('Hors de la zone habituelle de son historique.')).toBeInTheDocument()
   })
 
   it('shows a clear retry state when the source is unavailable', async () => {
@@ -133,5 +136,38 @@ describe('dashboard', () => {
     fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'S92.DE' } })
 
     await waitFor(() => expect(paths.some((path) => path.includes('/analytics/S92.DE'))).toBe(true))
+  })
+
+  it('labels offline synthetic observations throughout the view', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => ({
+        ok: true,
+        json: async () =>
+          input.includes('/data/status')
+            ? {
+                as_of: '2026-12-08',
+                stale: false,
+                provider: 'synthetic_fixture',
+                retrieved_at: '2026-12-09T09:00:00Z',
+                snapshot_id: 'abc',
+                row_count: 2604,
+                missing_sessions: {},
+              }
+            : input.includes('/instruments')
+              ? [{ symbol: 'ENR.DE', name: 'Siemens Energy', currency: 'EUR' }]
+              : input.endsWith('/reports')
+                ? []
+                : { ...analysis, metadata: { ...analysis.metadata, provider: 'synthetic_fixture' } },
+      })),
+    )
+
+    renderApp()
+
+    expect(await screen.findByText(/Données synthétiques/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Reports' }))
+    fireEvent.click(screen.getByLabelText('État des données'))
+    expect(screen.getByText('Données synthétiques.')).toBeVisible()
+    expect(await screen.findByText('Aucun rapport enregistré.')).toBeVisible()
   })
 })

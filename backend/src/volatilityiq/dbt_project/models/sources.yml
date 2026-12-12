@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: staged_snapshot
+    schema: ingest
+    description: Canonical prices and gap-aware metrics staged in DuckDB from one immutable refresh.
+    tables:
+      - name: price_input
+        description: Daily market bars validated against Pandera and the Xetra calendar.
+      - name: risk_input
+        description: Python-computed log returns and realized volatility, with invalid windows left null.
+      - name: instrument_input
+        description: Approved instrument identifiers and display metadata.

@@ -15,3 +15,9 @@ declare module 'plotly.js/lib/histogram' {
   const histogram: PlotlyModule
   export default histogram
 }
+
+declare module 'plotly.js/lib/locales/fr' {
+  import type { PlotlyModule } from 'plotly.js'
+  const french: PlotlyModule
+  export default french
+}

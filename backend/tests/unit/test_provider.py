@@ -60,7 +60,7 @@ def test_provider_requests_unadjusted_daily_bars_with_adjusted_close():
     assert actual.loc[0, "adjusted_close"] == 9.5
     assert calls == [{
         "start": "2026-01-05", "end": "2026-01-06", "interval": "1d",
-        "auto_adjust": False, "actions": False,
+        "auto_adjust": False, "actions": False, "timeout": 10,
     }]
 
 

@@ -1,0 +1,9 @@
+name: volatilityiq_warehouse
+version: 1.0.0
+config-version: 2
+profile: volatilityiq_warehouse
+model-paths: [models]
+test-paths: [tests]
+models:
+  volatilityiq_warehouse:
+    +materialized: table
