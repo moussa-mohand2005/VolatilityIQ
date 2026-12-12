@@ -8,12 +8,18 @@ Tableau de bord d’analyse de la volatilité actions. VolatilityIQ mesure l’�
 
 ## Prise en main
 
-Installer Docker avec Compose, puis exécuter ces commandes à la racine du dépôt. Le premier démarrage télécharge les cours depuis Yahoo Finance et publie un instantané local.
+**Prérequis** — Git et Docker avec la commande `docker compose`. Sous Windows ou macOS, démarrer Docker Desktop avant d’exécuter les commandes. Le premier lancement en mode réel nécessite une connexion à Internet.
 
 ```bash
+git clone https://github.com/moussa-mohand2005/VolatilityIQ.git
+cd VolatilityIQ
 docker compose up -d --build
 docker compose logs -f pipeline
 ```
+
+Le pipeline télécharge les cours depuis Yahoo Finance, exécute les contrôles dbt et publie un instantané dans `./data`. Une fois l’instantané publié, quitter le suivi des logs avec `Ctrl+C` et ouvrir le tableau de bord. Les services restent actifs.
+
+Docker Compose utilise les réglages par défaut dès le clonage. Pour les personnaliser, copier [`.env.example`](.env.example) en `.env` dans le même dossier que `compose.yaml`.
 
 - **Tableau de bord** — [127.0.0.1:8080/dashboard](http://127.0.0.1:8080/dashboard)
 - **Disponibilité des données** — [127.0.0.1:8001/health/ready](http://127.0.0.1:8001/health/ready)
