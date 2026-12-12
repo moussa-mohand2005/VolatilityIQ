@@ -1,0 +1,42 @@
+x-backend: &backend
+  image: volatilityiq-backend:local
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+  environment: &backend-environment
+    VOLATILITYIQ_DATA_DIR: /data
+    VOLATILITYIQ_MODE: "${VOLATILITYIQ_MODE:-real}"
+    VOLATILITYIQ_TRANSFORM_ENGINE: "${VOLATILITYIQ_TRANSFORM_ENGINE:-dbt}"
+  volumes:
+    - "${VOLATILITYIQ_HOST_DATA_DIR:-../data}:/data"
+
+services:
+  pipeline:
+    <<: *backend
+    command: ["python", "-m", "volatilityiq.cli", "refresh", "--start", "2021-11-01"]
+    restart: "no"
+
+  scheduler:
+    <<: *backend
+    profiles: ["scheduled"]
+    command: ["python", "-m", "volatilityiq.cli", "scheduler", "--start", "2021-11-01"]
+    restart: unless-stopped
+
+  operator:
+    <<: *backend
+    profiles: ["admin"]
+    command: ["python", "-m", "volatilityiq.cli", "worker", "--start", "2021-11-01"]
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-environment
+      VOLATILITYIQ_ADMIN_TOKEN: "${VOLATILITYIQ_ADMIN_TOKEN:-}"
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 20s
+      timeout: 3s
+      retries: 5

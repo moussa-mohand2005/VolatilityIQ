@@ -8,7 +8,7 @@ Tableau de bord d’analyse de la volatilité actions. VolatilityIQ mesure l’�
 
 ## Prise en main
 
-**Prérequis** — Git et Docker avec la commande `docker compose`. Sous Windows ou macOS, démarrer Docker Desktop avant d’exécuter les commandes. Le premier lancement en mode réel nécessite une connexion à Internet.
+**Prérequis** — Git et Docker Compose 2.20.0 ou une version plus récente. Sous Windows ou macOS, démarrer Docker Desktop avant d’exécuter les commandes. Le premier lancement en mode réel nécessite une connexion à Internet.
 
 ```bash
 git clone https://github.com/moussa-mohand2005/VolatilityIQ.git
@@ -19,7 +19,7 @@ docker compose logs -f pipeline
 
 Le pipeline télécharge les cours depuis Yahoo Finance, exécute les contrôles dbt et publie un instantané dans `./data`. Une fois l’instantané publié, quitter le suivi des logs avec `Ctrl+C` et ouvrir le tableau de bord. Les services restent actifs.
 
-Docker Compose utilise les réglages par défaut dès le clonage. Pour les personnaliser, copier [`.env.example`](.env.example) en `.env` dans le même dossier que `compose.yaml`.
+Docker Compose utilise les réglages par défaut dès le clonage. Pour les personnaliser, copier [`backend/.env.example`](backend/.env.example) en `backend/.env` et [`frontend/.env.example`](frontend/.env.example) en `frontend/.env`. Le fichier Compose racine inclut les configurations des deux dossiers.
 
 - **Tableau de bord** — [127.0.0.1:8080/dashboard](http://127.0.0.1:8080/dashboard)
 - **Disponibilité des données** — [127.0.0.1:8001/health/ready](http://127.0.0.1:8001/health/ready)
@@ -28,11 +28,11 @@ Docker Compose utilise les réglages par défaut dès le clonage. Pour les perso
 <details>
 <summary>Démonstration avec données synthétiques</summary>
 
-Créer un fichier local `.env` contenant les deux variables suivantes, puis relancer les mêmes commandes. Les données synthétiques sont signalées dans l’interface et conservées dans un répertoire distinct.
+Modifier les deux variables suivantes dans `backend/.env`, puis relancer les commandes Docker Compose. Les données synthétiques sont signalées dans l’interface et conservées dans `data/demo` à la racine du projet.
 
 ```dotenv
 VOLATILITYIQ_MODE=synthetic
-VOLATILITYIQ_HOST_DATA_DIR=./data/demo
+VOLATILITYIQ_HOST_DATA_DIR=../data/demo
 ```
 
 </details>
@@ -40,9 +40,9 @@ VOLATILITYIQ_HOST_DATA_DIR=./data/demo
 <details>
 <summary>Adresse de l’API côté front-end</summary>
 
-Pour personnaliser le lancement avec Vite, copier [`frontend/.env.example`](frontend/.env.example) en `frontend/.env`. Laisser `VITE_API_BASE_URL` vide pour utiliser les routes `/api/` du même domaine, via Nginx dans Docker ou le proxy Vite en développement. `API_PROXY_TARGET` permet de changer la destination de ce proxy local.
+Laisser `VITE_API_BASE_URL` vide dans `frontend/.env` pour utiliser les routes `/api/` du même domaine, via Nginx dans Docker ou le proxy Vite en développement. `API_PROXY_TARGET` permet de changer la destination de ce proxy local.
 
-Pour un front-end hébergé séparément, définir `VITE_API_BASE_URL` avec l’origine HTTPS de l’API avant la compilation. Avec Docker Compose, définir cette variable dans le `.env` à la racine et reconstruire le service `web`. Les appels entre origines exigent que le serveur API autorise le domaine du front-end via CORS. Avec une réécriture `/api/` sur le même domaine, laisser la variable vide. Les variables `VITE_*` sont accessibles dans le navigateur.
+Pour un front-end hébergé séparément, définir `VITE_API_BASE_URL` avec l’origine HTTPS de l’API avant la compilation. Avec Docker Compose, définir cette variable dans `frontend/.env` et reconstruire le service `web`. Les appels entre origines exigent que le serveur API autorise le domaine du front-end via CORS. Avec une réécriture `/api/` sur le même domaine, laisser la variable vide. Les variables `VITE_*` sont accessibles dans le navigateur.
 
 </details>
 
