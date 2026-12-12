@@ -1,12 +1,31 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from volatilityiq.api.vercel import cloud_app, run_scheduled
-from volatilityiq.storage.vercel_state import BlobConflict, CloudState
+from volatilityiq.storage.vercel_state import BlobConflict, CloudState, VercelBlob
+
+
+def test_vercel_blob_uses_project_oidc_for_conditional_publishing(monkeypatch):
+    monkeypatch.setenv("BLOB_STORE_ID", "store_Test123")
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "job-token")
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
+    put = Mock(return_value=Mock(status_code=200))
+    monkeypatch.setattr(requests, "put", put)
+
+    VercelBlob.from_environment().put("state.zip", b"job-state", previous='"old"')
+    VercelBlob.from_environment("request-token").put("state.zip", b"request-state", previous='"new"')
+
+    job, request = [call.kwargs["headers"] for call in put.call_args_list]
+    assert job["Authorization"] == "Bearer job-token"
+    assert request["Authorization"] == "Bearer request-token"
+    assert request["x-vercel-blob-store-id"] == "Test123"
+    assert request["x-if-match"] == '"new"'
 
 
 class MemoryBlob:

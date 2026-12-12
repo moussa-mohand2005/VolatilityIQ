@@ -1,12 +1,15 @@
 """Stateless Vercel entry points for HTTP requests and scheduled ingestion."""
 
+import logging
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
+from requests.exceptions import HTTPError
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -18,10 +21,16 @@ from volatilityiq.providers.yahoo import YahooProvider
 from volatilityiq.storage.vercel_state import BlobConflict, CloudState, VercelBlob
 
 _SCHEDULE_INTERVAL = timedelta(minutes=50)
+_LOGGER = logging.getLogger(__name__)
 
 
-def _store() -> CloudState:
-    return CloudState(VercelBlob(os.environ.get("BLOB_READ_WRITE_TOKEN", "")))
+def _store(request_token: str | None = None) -> CloudState:
+    return CloudState(VercelBlob.from_environment(request_token))
+
+
+def _log_storage_error(operation: str, error: Exception) -> None:
+    status = error.response.status_code if isinstance(error, HTTPError) and error.response is not None else None
+    _LOGGER.warning("Cloud state %s failed (%s, HTTP status %s)", operation, type(error).__name__, status)
 
 
 def cloud_app(state: CloudState | None = None) -> ASGIApp:
@@ -38,9 +47,10 @@ def cloud_app(state: CloudState | None = None) -> ASGIApp:
         with TemporaryDirectory() as directory:
             root = Path(directory)
             try:
-                active = state if state is not None else _store()
+                active = state if state is not None else _store(Headers(scope=scope).get("x-vercel-oidc-token"))
                 version = await run_in_threadpool(active.restore, root)
-            except (OSError, ValueError, KeyError, BadZipFile):
+            except (OSError, ValueError, KeyError, BadZipFile) as error:
+                _log_storage_error("restore", error)
                 await JSONResponse({"detail": {"code": "CLOUD_STATE_UNAVAILABLE"}}, 503)(
                     scope, receive, send,
                 )
@@ -66,7 +76,8 @@ def cloud_app(state: CloudState | None = None) -> ASGIApp:
                         scope, receive, send,
                     )
                     return
-                except (OSError, ValueError, KeyError, BadZipFile):
+                except (OSError, ValueError, KeyError, BadZipFile) as error:
+                    _log_storage_error("publish", error)
                     await JSONResponse({"detail": {"code": "CLOUD_STATE_UNAVAILABLE"}}, 503)(
                         scope, receive, send,
                     )

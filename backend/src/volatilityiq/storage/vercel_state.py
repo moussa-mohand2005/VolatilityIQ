@@ -10,7 +10,6 @@ from pathlib import Path
 from struct import pack, unpack
 from tempfile import TemporaryDirectory
 from typing import Protocol
-from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import requests
@@ -35,17 +34,29 @@ class BlobStore(Protocol):
 
 
 class VercelBlob:
-    def __init__(self, token: str):
+    def __init__(self, store_id: str, token: str):
+        self._store_id = store_id.removeprefix("store_")
+        if not re.fullmatch(r"[a-zA-Z0-9-]+", self._store_id) or not token:
+            raise ValueError("Missing or invalid Vercel Blob credentials")
+        self._origin = f"https://{self._store_id}.private.blob.vercel-storage.com"
+        self._auth = {"Authorization": f"Bearer {token}"}
+
+    @classmethod
+    def from_environment(cls, request_token: str | None = None) -> "VercelBlob":
+        oidc = request_token or os.getenv("VERCEL_OIDC_TOKEN")
+        store_id = os.getenv("BLOB_STORE_ID")
+        if oidc and store_id:
+            return cls(store_id, oidc)
+        token = os.getenv("BLOB_READ_WRITE_TOKEN", "")
         match = re.fullmatch(r"vercel_blob_rw_([a-zA-Z0-9-]+)_(.+)", token)
         if not match:
-            raise ValueError("Missing or invalid Vercel Blob read-write token")
-        self._origin = f"https://{match[1]}.private.blob.vercel-storage.com"
-        self._auth = {"Authorization": f"Bearer {token}"}
+            raise ValueError("Missing or invalid Vercel Blob credentials")
+        return cls(match[1], token)
 
     def get(self, key: str, *, fresh: bool = False) -> tuple[bytes, str] | None:
         with requests.get(
             f"{self._origin}/{key}", headers=self._auth,
-            params={"version": uuid4().hex} if fresh else None,
+            params={"cache": "0"} if fresh else None,
             timeout=(5, 30), allow_redirects=False, stream=True,
         ) as response:
             if response.status_code == 404:
@@ -62,7 +73,8 @@ class VercelBlob:
 
     def put(self, key: str, payload: bytes, *, previous: str | None = None) -> None:
         headers = {
-            **self._auth, "x-api-version": "12", "x-vercel-blob-access": "private",
+            **self._auth, "x-api-version": "13", "x-vercel-blob-access": "private",
+            "x-vercel-blob-store-id": self._store_id,
             "x-content-type": "application/zip", "x-add-random-suffix": "0",
             "x-allow-overwrite": "1" if previous else "0", "x-cache-control-max-age": "60",
         }

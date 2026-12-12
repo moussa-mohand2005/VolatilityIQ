@@ -74,7 +74,7 @@ Pour un front-end hébergé séparément, définir `VITE_API_BASE_URL` avec l’
 ## Déploiement Vercel
 
 1. Importer le dépôt dans un projet Vercel Services et conserver la racine du dépôt comme répertoire de projet. Le fichier [`vercel.json`](vercel.json) déclare Vite, FastAPI et la tâche de rafraîchissement.
-2. Créer un stockage Vercel Blob **privé** et le connecter à l’environnement **Production** du projet. Vercel fournit `BLOB_READ_WRITE_TOKEN` aux services et à la tâche planifiée.
+2. Créer un stockage Vercel Blob **privé** et le connecter à l’environnement **Production** du projet. Le back-end et la tâche planifiée utilisent `BLOB_STORE_ID` et le jeton OIDC de Vercel. Pour valider un environnement Preview, utiliser un stockage dédié.
 3. Déployer puis lancer `volatilityiq-refresh` depuis **Schedules** pour initialiser les données. Vérifier que `/health/ready` répond avec un statut HTTP 200, puis ouvrir `/dashboard`.
 
 Le navigateur utilise l’API du même domaine. La tâche s’exécute toutes les 30 minutes et le pipeline vérifie si une mise à jour est due selon le calendrier Xetra. Les instantanés DuckDB et l’état du pipeline sont conservés dans Blob entre les exécutions. Les tests et déclenchements manuels s’ajoutent aux opérations de stockage du forfait. [Limites de Schedules](https://vercel.com/docs/schedules/limits) · [Quotas Blob](https://vercel.com/docs/vercel-blob/usage-and-pricing).
