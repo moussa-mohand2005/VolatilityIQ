@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/:page(dashboard|risk-analysis|comparisons|regimes|regime-monitor|portfolio|data-operations|reports|methodology|settings)",
+      "destination": "/index.html"
+    }
+  ]
+}
