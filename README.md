@@ -2,7 +2,7 @@
 
 Tableau de bord d’analyse de la volatilité actions. VolatilityIQ mesure l’évolution du risque de Siemens Energy et de SMA Solar Technology, situe chaque titre dans son propre historique et le compare au DAX et au STOXX Europe 600.
 
-[Prise en main](#prise-en-main) · [Parcours de démonstration](#parcours-de-démonstration) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
+[Prise en main](#prise-en-main) · [Configuration](#configuration) · [Parcours de démonstration](#parcours-de-démonstration) · [Architecture](#architecture) · [Méthode de calcul](#méthode-de-calcul) · [Aperçus](#aperçus) · [Vérifications](#vérifications)
 
 ![Vue d’ensemble de VolatilityIQ avec indicateurs de volatilité et graphiques historiques](assets/dashboard.png)
 
@@ -19,11 +19,36 @@ docker compose logs -f pipeline
 
 Le pipeline télécharge les cours depuis Yahoo Finance, exécute les contrôles dbt et publie un instantané dans `./data`. Une fois l’instantané publié, quitter le suivi des logs avec `Ctrl+C` et ouvrir le tableau de bord. Les services restent actifs.
 
-Docker Compose utilise les réglages par défaut dès le clonage. Pour les personnaliser, copier [`backend/.env.example`](backend/.env.example) en `backend/.env` et [`frontend/.env.example`](frontend/.env.example) en `frontend/.env`. Le fichier Compose racine inclut les configurations des deux dossiers.
-
 - **Tableau de bord** — [127.0.0.1:8080/dashboard](http://127.0.0.1:8080/dashboard)
 - **Disponibilité des données** — [127.0.0.1:8001/health/ready](http://127.0.0.1:8001/health/ready)
 - **Contrat de l’API** — [OpenAPI](http://127.0.0.1:8001/api/v1/openapi.json)
+
+## Configuration
+
+Le dépôt démarre avec les réglages par défaut. Le [`compose.yaml`](compose.yaml) racine charge la configuration Docker Compose de chaque dossier. Les fichiers `.env` personnels sont ignorés par Git.
+
+| Fichier local | Réglages | Modèle |
+| --- | --- | --- |
+| `backend/.env` | Source des données, moteur dbt ou embarqué, répertoire de stockage et jeton d’administration facultatif. | [`backend/.env.example`](backend/.env.example) |
+| `frontend/.env` | Adresse publique de l’API à la compilation et cible du proxy de développement Vite. | [`frontend/.env.example`](frontend/.env.example) |
+
+Pour personnaliser les réglages, copier les modèles depuis la racine du dépôt si les fichiers locaux n’existent pas encore.
+
+**PowerShell**
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+**Linux et macOS**
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+Modifier le fichier de la couche concernée, puis appliquer les changements en relançant `docker compose up -d --build` depuis la racine.
 
 <details>
 <summary>Démonstration avec données synthétiques</summary>
