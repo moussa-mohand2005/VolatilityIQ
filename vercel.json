@@ -1,7 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "frontend": { "root": "frontend", "framework": "vite" },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/:page(dashboard|risk-analysis|comparisons|regimes|regime-monitor|portfolio|data-operations|reports|methodology|settings)",
+          "destination": "/index.html"
+        }
+      ]
+    },
     "backend": { "root": "backend", "runtime": "container", "entrypoint": "Dockerfile.vercel" }
   },
   "rewrites": [
