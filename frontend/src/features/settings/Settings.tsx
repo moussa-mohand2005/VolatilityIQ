@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useEffect, useState } from 'react'
 import { version } from '../../../package.json'
@@ -370,7 +371,7 @@ export function SettingsPage({
         </p>
         <a href="/methodology">{t('Méthodologie financière')}</a>
         {' · '}
-        <a href="/api/v1/openapi.json">{t('Schéma de l’API')}</a>
+        <a href={apiUrl('/api/v1/openapi.json')}>{t('Schéma de l’API')}</a>
       </article>
     </section>
   )

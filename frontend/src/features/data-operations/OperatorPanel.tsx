@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { useId, useState, type ReactNode } from 'react'
@@ -23,7 +24,7 @@ export async function operatorRequest<T>(
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
-  const response = await fetch(`/api/v1/admin/${path}`, {
+  const response = await fetch(apiUrl(`/api/v1/admin/${path}`), {
     headers,
     method,
     body: body === undefined ? undefined : JSON.stringify(body),

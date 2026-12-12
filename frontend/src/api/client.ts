@@ -7,9 +7,10 @@ import type {
   RegimeMonitorResponse,
   VolatilityWindow,
 } from '../domain/types'
+import { apiUrl } from './url'
 
 async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
+  const response = await fetch(apiUrl(url))
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return (await response.json()) as T
 }

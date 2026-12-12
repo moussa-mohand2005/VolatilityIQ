@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -110,7 +111,7 @@ type Props = {
 }
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch('/api/v1/reports' + path, init)
+  const response = await fetch(apiUrl('/api/v1/reports' + path), init)
   if (!response.ok)
     throw new Error(
       response.status === 422 ? 'Vérifiez les paramètres du rapport.' : 'Rapport indisponible.',
@@ -352,7 +353,7 @@ export function ReportBuilder({
               <a
                 key={extension}
                 className="retry-button pipeline-export"
-                href={`/api/v1/reports/${data.id}/export/${extension}`}
+                href={apiUrl(`/api/v1/reports/${data.id}/export/${extension}`)}
               >
                 {t(label)}
               </a>
@@ -361,7 +362,7 @@ export function ReportBuilder({
           {data.chart && (
             <img
               className="report-chart"
-              src={`/api/v1/reports/${data.id}/chart`}
+              src={apiUrl(`/api/v1/reports/${data.id}/chart`)}
               alt={data.chart.title}
               loading="lazy"
             />

@@ -37,6 +37,15 @@ VOLATILITYIQ_HOST_DATA_DIR=./data/demo
 
 </details>
 
+<details>
+<summary>Adresse de l’API côté front-end</summary>
+
+Pour personnaliser le lancement avec Vite, copier [`frontend/.env.example`](frontend/.env.example) en `frontend/.env`. Laisser `VITE_API_BASE_URL` vide pour utiliser les routes `/api/` du même domaine, via Nginx dans Docker ou le proxy Vite en développement. `API_PROXY_TARGET` permet de changer la destination de ce proxy local.
+
+Pour un front-end hébergé séparément, définir `VITE_API_BASE_URL` avec l’origine HTTPS de l’API avant la compilation. Avec Docker Compose, définir cette variable dans le `.env` à la racine et reconstruire le service `web`. Les appels entre origines exigent que le serveur API autorise le domaine du front-end via CORS. Avec une réécriture `/api/` sur le même domaine, laisser la variable vide. Les variables `VITE_*` sont accessibles dans le navigateur.
+
+</details>
+
 ## Parcours de démonstration
 
 Une fois le premier instantané publié, utiliser ce parcours pour examiner les résultats et vérifier leur provenance.

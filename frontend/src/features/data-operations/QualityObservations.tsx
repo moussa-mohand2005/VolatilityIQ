@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -97,7 +98,7 @@ export function QualityHistory() {
   const query = useQuery({
     queryKey: ['quality-history'],
     queryFn: async () => {
-      const response = await fetch('/api/v1/data/quality')
+      const response = await fetch(apiUrl('/api/v1/data/quality'))
       if (!response.ok) throw new Error(t('Historique de qualité indisponible'))
       return (await response.json()) as Entry[]
     },

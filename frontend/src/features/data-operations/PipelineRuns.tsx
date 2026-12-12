@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -79,7 +80,7 @@ const triggerLabels: Record<string, string> = {
 const pageSize = 30
 
 async function read<T>(url: string): Promise<T> {
-  const response = await fetch(url)
+  const response = await fetch(apiUrl(url))
   if (!response.ok) throw new Error('Journal indisponible')
   return (await response.json()) as T
 }

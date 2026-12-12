@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { AssetCurves } from '../../components/Charts'
+import { apiUrl } from '../../api/url'
 import { stageLabels } from './PipelineRuns'
 import { usePresentation } from '../../i18n/presentation'
 
@@ -24,7 +25,7 @@ export function PipelinePerformance() {
   const query = useQuery({
     queryKey: ['pipeline-performance'],
     queryFn: async () => {
-      const response = await fetch('/api/v1/data/performance')
+      const response = await fetch(apiUrl('/api/v1/data/performance'))
       if (!response.ok) throw new Error('Pipeline performance unavailable')
       return (await response.json()) as Performance
     },

@@ -1,3 +1,5 @@
+import { apiUrl } from '../../api/url'
+
 export const instruments = {
   'ENR.DE': 'Siemens Energy',
   'S92.DE': 'SMA Solar Technology',
@@ -29,7 +31,7 @@ export function availableAssets(indices: readonly string[], provider: string): S
 }
 
 export async function read<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
+  const response = await fetch(apiUrl(url), init)
   if (!response.ok) throw new Error('Calcul indisponible')
   return (await response.json()) as T
 }

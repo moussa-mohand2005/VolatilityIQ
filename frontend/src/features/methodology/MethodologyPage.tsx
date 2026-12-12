@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 
 export function MethodologyPage() {
@@ -82,7 +83,7 @@ export function MethodologyPage() {
             'Extraction → Parquet bronze → normalisation et contrôle Pandera → Parquet silver → calculs gold → DuckDB → FastAPI.',
           )}
         </p>
-        <a href="/api/v1/openapi.json">{t('Schéma de l’API')}</a>
+        <a href={apiUrl('/api/v1/openapi.json')}>{t('Schéma de l’API')}</a>
       </article>
     </section>
   )

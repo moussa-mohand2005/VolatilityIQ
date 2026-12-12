@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api/url'
 import { usePresentation } from '../../i18n/presentation'
 import { useQuery } from '@tanstack/react-query'
 import { PipelineRuns } from './PipelineRuns'
@@ -54,7 +55,7 @@ export function DataOperationsPage() {
   const status = useQuery({
     queryKey: ['published-operations'],
     queryFn: async () => {
-      const response = await fetch('/api/v1/data/operations')
+      const response = await fetch(apiUrl('/api/v1/data/operations'))
       if (!response.ok) throw new Error(t('Instantané indisponible'))
       return (await response.json()) as Operations
     },
