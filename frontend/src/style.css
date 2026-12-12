@@ -8,7 +8,7 @@
   background: #0a101c;
   --surface: #131c2a;
   --line: #2b374b;
-  --muted: #abb8cd;
+  --muted: #c2cde0;
   --accent: #b29aff;
 }
 
@@ -653,7 +653,8 @@ h4 {
 :root[data-theme='light'] .js-plotly-plot .xtick text,
 :root[data-theme='light'] .js-plotly-plot .ytick text,
 :root[data-theme='light'] .js-plotly-plot .g-xtitle text,
-:root[data-theme='light'] .js-plotly-plot .g-ytitle text {
+:root[data-theme='light'] .js-plotly-plot .g-ytitle text,
+:root[data-theme='light'] .js-plotly-plot .legendtext {
   fill: #425268 !important;
 }
 

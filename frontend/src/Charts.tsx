@@ -37,12 +37,12 @@ function Plot({
 const baseLayout = {
   paper_bgcolor: 'rgba(0,0,0,0)',
   plot_bgcolor: 'rgba(0,0,0,0)',
-  font: { family: 'system-ui, sans-serif', color: '#b4c0d2', size: 11 },
+  font: { family: 'system-ui, sans-serif', color: '#c5cfe1', size: 11 },
   margin: { l: 54, r: 24, t: 18, b: 48 },
   showlegend: false,
   hovermode: 'x unified' as const,
-  xaxis: { gridcolor: '#243044', linecolor: '#37465c', tickfont: { color: '#a3b0c4' } },
-  yaxis: { gridcolor: '#243044', zeroline: false, tickfont: { color: '#a3b0c4' } },
+  xaxis: { gridcolor: '#243044', linecolor: '#37465c' },
+  yaxis: { gridcolor: '#243044', zeroline: false },
 }
 
 const config = { displayModeBar: false, responsive: true }
